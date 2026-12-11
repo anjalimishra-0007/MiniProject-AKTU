@@ -1,19 +1,37 @@
 """
 SQLite 3 database layer and Excel/CSV export utilities for the
 Student Performance Prediction System.
+Automatically uses /tmp on read-only serverless filesystems (e.g. Vercel).
 """
 
+import csv
 import io
+import os
 import sqlite3
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
-import pandas as pd
+import xlsxwriter
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
-DB_PATH = DATA_DIR / "student_performance.db"
+
+
+def resolve_db_path() -> Path:
+    if os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
+        return Path("/tmp/student_performance.db")
+    try:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        probe = DATA_DIR / ".write_test"
+        probe.touch()
+        probe.unlink(missing_ok=True)
+        return DATA_DIR / "student_performance.db"
+    except OSError:
+        return Path("/tmp/student_performance.db")
+
+
+DB_PATH = resolve_db_path()
 
 
 def get_connection(db_path: Path = DB_PATH) -> sqlite3.Connection:
@@ -74,8 +92,10 @@ def seed_initial_records(predictor: Any, db_path: Path = DB_PATH) -> None:
     if not sample_path.exists():
         return
 
-    df_sample = pd.read_csv(sample_path).head(8)
-    predictions = predictor.predict_batch(df_sample)
+    with open(sample_path, "r", encoding="utf-8") as f:
+        sample_rows = list(csv.DictReader(f))[:8]
+
+    predictions = predictor.predict_batch(sample_rows)
     for item in predictions:
         save_student_prediction(item, db_path=db_path)
 
@@ -217,65 +237,42 @@ def get_dashboard_summary(db_path: Path = DB_PATH) -> dict[str, Any]:
 
 
 def build_excel_report(records: list[dict[str, Any]]) -> bytes:
-    """Create a formatted Excel (.xlsx) report buffer from prediction records."""
+    """Create a formatted Excel (.xlsx) report buffer directly with XlsxWriter."""
     columns = [
-        "roll_no",
-        "name",
-        "branch",
-        "semester",
-        "attendance_pct",
-        "study_hours",
-        "previous_cgpa",
-        "internal_marks",
-        "assignment_score",
-        "lab_score",
-        "backlogs",
-        "predicted_score",
-        "predicted_grade",
-        "risk_level",
-        "confidence",
-        "predicted_at",
+        ("roll_no", "Roll No."),
+        ("name", "Student Name"),
+        ("branch", "Branch"),
+        ("semester", "Semester"),
+        ("attendance_pct", "Attendance (%)"),
+        ("study_hours", "Study Hrs/Wk"),
+        ("previous_cgpa", "Prev CGPA"),
+        ("internal_marks", "Internal (/30)"),
+        ("assignment_score", "Assignment (/20)"),
+        ("lab_score", "Lab (/20)"),
+        ("backlogs", "Backlogs"),
+        ("predicted_score", "Predicted Score (%)"),
+        ("predicted_grade", "Grade"),
+        ("risk_level", "Risk Level"),
+        ("confidence", "Confidence (%)"),
+        ("predicted_at", "Timestamp"),
     ]
-    df = pd.DataFrame(records)
-    if df.empty:
-        df = pd.DataFrame(columns=columns)
-    else:
-        available = [c for c in columns if c in df.columns]
-        df = df[available]
-
-    rename_map = {
-        "roll_no": "Roll No.",
-        "name": "Student Name",
-        "branch": "Branch",
-        "semester": "Semester",
-        "attendance_pct": "Attendance (%)",
-        "study_hours": "Study Hrs/Wk",
-        "previous_cgpa": "Prev CGPA",
-        "internal_marks": "Internal (/30)",
-        "assignment_score": "Assignment (/20)",
-        "lab_score": "Lab (/20)",
-        "backlogs": "Backlogs",
-        "predicted_score": "Predicted Score (%)",
-        "predicted_grade": "Grade",
-        "risk_level": "Risk Level",
-        "confidence": "Confidence (%)",
-        "predicted_at": "Timestamp",
-    }
-    df = df.rename(columns=rename_map)
 
     output = io.BytesIO()
-    with pd.ExcelWriter(output, engine="xlsxwriter") as writer:
-        df.to_excel(writer, index=False, sheet_name="Predictions")
-        workbook = writer.book
-        worksheet = writer.sheets["Predictions"]
+    workbook = xlsxwriter.Workbook(output, {"in_memory": True})
+    worksheet = workbook.add_worksheet("Predictions")
+    header_fmt = workbook.add_format(
+        {"bold": True, "bg_color": "#0F3D4C", "font_color": "#FFFFFF", "border": 1}
+    )
 
-        header_fmt = workbook.add_format(
-            {"bold": True, "bg_color": "#0F3D4C", "font_color": "#FFFFFF", "border": 1}
-        )
-        for col_idx, col_name in enumerate(df.columns):
-            worksheet.write(0, col_idx, col_name, header_fmt)
-            max_len = max([len(str(col_name))] + [len(str(v)) for v in df[col_name].tolist()]) if not df.empty else len(str(col_name))
-            worksheet.set_column(col_idx, col_idx, min(max_len + 4, 28))
+    for col_idx, (key, title) in enumerate(columns):
+        worksheet.write(0, col_idx, title, header_fmt)
+        max_len = len(title)
+        for row_idx, rec in enumerate(records, start=1):
+            val = rec.get(key, "")
+            worksheet.write(row_idx, col_idx, val)
+            max_len = max(max_len, len(str(val)))
+        worksheet.set_column(col_idx, col_idx, min(max_len + 4, 28))
 
+    workbook.close()
     output.seek(0)
     return output.read()

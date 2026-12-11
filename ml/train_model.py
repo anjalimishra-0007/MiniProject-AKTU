@@ -30,34 +30,11 @@ from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeClassifier
 
 from ml.generate_dataset import generate_sample_batch, generate_students_dataset
+from ml.schema import FEATURE_COLS, FEATURE_LABELS, RISK_CLASSES
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 ML_DIR = BASE_DIR / "ml"
-
-FEATURE_COLS = [
-    "attendance_pct",
-    "study_hours",
-    "previous_cgpa",
-    "internal_marks",
-    "assignment_score",
-    "lab_score",
-    "backlogs",
-    "extracurricular",
-]
-
-FEATURE_LABELS = {
-    "attendance_pct": "Attendance (%)",
-    "study_hours": "Weekly Study Hours",
-    "previous_cgpa": "Previous CGPA",
-    "internal_marks": "Internal Marks (/30)",
-    "assignment_score": "Assignment Score (/20)",
-    "lab_score": "Lab Performance (/20)",
-    "backlogs": "Active Backlogs",
-    "extracurricular": "Extracurricular Activity",
-}
-
-RISK_CLASSES = ["At-Risk", "Average", "High Performer"]
 
 
 def train_and_evaluate() -> dict:
@@ -75,9 +52,10 @@ def train_and_evaluate() -> dict:
     if not batch_path.exists():
         generate_sample_batch().to_csv(batch_path, index=False)
 
-    X = df[FEATURE_COLS]
-    y_score = df["final_score"]
-    y_risk = df["risk_level"]
+    X_df = df[FEATURE_COLS]
+    X = X_df.to_numpy(dtype=float)
+    y_score = df["final_score"].to_numpy(dtype=float)
+    y_risk = df["risk_level"].to_numpy()
 
     X_train, X_test, y_score_train, y_score_test, y_risk_train, y_risk_test = train_test_split(
         X, y_score, y_risk, test_size=0.20, random_state=42, stratify=y_risk
@@ -186,16 +164,16 @@ def train_and_evaluate() -> dict:
     cm = confusion_matrix(y_risk_test, y_risk_pred, labels=RISK_CLASSES).tolist()
 
     # Condition-wise evaluation on held-out test set (mirrors Table V in Sample Report)
-    test_df = X_test.copy()
-    test_df["actual_risk"] = y_risk_test.values
+    test_df = pd.DataFrame(X_test, columns=FEATURE_COLS)
+    test_df["actual_risk"] = y_risk_test
     test_df["pred_risk"] = y_risk_pred
-    test_df["actual_score"] = y_score_test.values
+    test_df["actual_score"] = y_score_test
     test_df["pred_score"] = best_reg.predict(X_test)
 
     # Also test a partial-history simulation (prior CGPA imputed with class mean 7.1)
-    X_first_sem = X_test.copy()
-    X_first_sem["previous_cgpa"] = 7.10
-    first_sem_pred = best_clf.predict(X_first_sem)
+    X_first_sem_df = pd.DataFrame(X_test, columns=FEATURE_COLS)
+    X_first_sem_df["previous_cgpa"] = 7.10
+    first_sem_pred = best_clf.predict(X_first_sem_df.to_numpy(dtype=float))
 
     conditions = [
         ("Complete Academic Profile", test_df["actual_risk"] == test_df["pred_risk"]),
@@ -213,7 +191,7 @@ def train_and_evaluate() -> dict:
         ),
         (
             "Mid-Sem / Imputed Prior CGPA",
-            pd.Series(y_risk_test.values == first_sem_pred),
+            pd.Series(y_risk_test == first_sem_pred),
         ),
     ]
 
@@ -232,7 +210,7 @@ def train_and_evaluate() -> dict:
         )
 
     # Benchmark 60-student class batch prediction latency
-    sample_60 = X_test.iloc[:60] if len(X_test) >= 60 else X.iloc[:60]
+    sample_60 = X_test[:60] if len(X_test) >= 60 else X[:60]
     tb = time.perf_counter()
     _ = best_reg.predict(sample_60)
     _ = best_clf.predict_proba(sample_60)
@@ -245,7 +223,7 @@ def train_and_evaluate() -> dict:
         "regressor_name": best_reg_name,
         "feature_cols": FEATURE_COLS,
         "risk_classes": RISK_CLASSES,
-        "feature_means": X_train.mean().to_dict(),
+        "feature_means": pd.DataFrame(X_train, columns=FEATURE_COLS).mean().to_dict(),
     }
     joblib.dump(artifacts, ML_DIR / "model_artifacts.joblib")
 

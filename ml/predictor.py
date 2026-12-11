@@ -1,30 +1,69 @@
 """
 Runtime inference engine for the Student Performance Prediction System.
-Loads trained scikit-learn artifacts, produces score/grade/risk predictions,
-feature impact breakdown, and personalized academic recommendations.
+Uses lightweight NumPy + Joblib + Scikit-learn without Pandas at runtime
+so serverless deployments (such as Vercel) stay fast and compact.
 """
 
+import csv
 import json
 from pathlib import Path
 from typing import Any
 
 import joblib
 import numpy as np
-import pandas as pd
+from sklearn.ensemble import GradientBoostingClassifier, GradientBoostingRegressor
 
-from ml.generate_dataset import score_to_grade, score_to_risk
-from ml.train_model import FEATURE_COLS, FEATURE_LABELS, train_and_evaluate
+from ml.schema import FEATURE_COLS, FEATURE_LABELS, RISK_CLASSES, score_to_grade, score_to_risk
 
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = BASE_DIR / "data"
 ML_DIR = Path(__file__).resolve().parent
 ARTIFACTS_PATH = ML_DIR / "model_artifacts.joblib"
 METRICS_PATH = ML_DIR / "metrics.json"
 
 
+def _train_fallback_artifacts() -> dict[str, Any]:
+    """Train models directly from CSV without pandas if serialized joblib fails to load."""
+    dataset_path = DATA_DIR / "students_dataset.csv"
+    rows: list[list[float]] = []
+    y_score: list[float] = []
+    y_risk: list[str] = []
+
+    with open(dataset_path, "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for r in reader:
+            rows.append([float(r[col]) for col in FEATURE_COLS])
+            y_score.append(float(r["final_score"]))
+            y_risk.append(str(r["risk_level"]))
+
+    X = np.array(rows, dtype=float)
+    clf = GradientBoostingClassifier(n_estimators=150, learning_rate=0.08, max_depth=3, random_state=42)
+    reg = GradientBoostingRegressor(n_estimators=180, learning_rate=0.06, max_depth=3, random_state=42)
+    clf.fit(X, np.array(y_risk))
+    reg.fit(X, np.array(y_score, dtype=float))
+
+    means = {col: float(np.mean(X[:, i])) for i, col in enumerate(FEATURE_COLS)}
+    return {
+        "classifier": clf,
+        "regressor": reg,
+        "classifier_name": "Gradient Boosting",
+        "regressor_name": "Gradient Boosting Regressor",
+        "feature_cols": FEATURE_COLS,
+        "risk_classes": RISK_CLASSES,
+        "feature_means": means,
+    }
+
+
 class StudentPerformancePredictor:
     def __init__(self) -> None:
-        if not ARTIFACTS_PATH.exists() or not METRICS_PATH.exists():
-            train_and_evaluate()
-        self.artifacts = joblib.load(ARTIFACTS_PATH)
+        if ARTIFACTS_PATH.exists():
+            try:
+                self.artifacts = joblib.load(ARTIFACTS_PATH)
+            except Exception:
+                self.artifacts = _train_fallback_artifacts()
+        else:
+            self.artifacts = _train_fallback_artifacts()
+
         self.classifier = self.artifacts["classifier"]
         self.regressor = self.artifacts["regressor"]
         self.feature_cols = self.artifacts["feature_cols"]
@@ -116,18 +155,17 @@ class StudentPerformancePredictor:
 
     def predict_one(self, payload: dict[str, Any]) -> dict[str, Any]:
         row = {col: float(payload[col]) for col in self.feature_cols}
-        df = pd.DataFrame([row], columns=self.feature_cols)
+        X = np.array([[row[col] for col in self.feature_cols]], dtype=float)
 
-        raw_score = float(self.regressor.predict(df)[0])
+        raw_score = float(self.regressor.predict(X)[0])
         predicted_score = round(float(np.clip(raw_score, 0.0, 100.0)), 2)
         predicted_grade = score_to_grade(predicted_score)
 
-        probs = self.classifier.predict_proba(df)[0]
+        probs = self.classifier.predict_proba(X)[0]
         classes = list(self.classifier.classes_)
         prob_map = {cls: round(float(p) * 100.0, 2) for cls, p in zip(classes, probs)}
 
-        clf_risk = str(self.classifier.predict(df)[0])
-        # Keep risk label aligned with predicted score if score sits clearly in boundary
+        clf_risk = str(self.classifier.predict(X)[0])
         score_risk = score_to_risk(predicted_score)
         risk_level = clf_risk if abs(predicted_score - 50.0) < 2.5 or abs(predicted_score - 75.0) < 2.5 else score_risk
         confidence = round(float(prob_map.get(risk_level, max(probs) * 100.0)), 2)
@@ -145,9 +183,9 @@ class StudentPerformancePredictor:
             "factor_contributions": factors,
         }
 
-    def predict_batch(self, df_input: pd.DataFrame) -> list[dict[str, Any]]:
+    def predict_batch(self, rows_input: list[dict[str, Any]]) -> list[dict[str, Any]]:
         results = []
-        for _, row in df_input.iterrows():
+        for row in rows_input:
             features = {col: float(row[col]) for col in self.feature_cols}
             pred = self.predict_one(features)
             results.append(
@@ -155,7 +193,7 @@ class StudentPerformancePredictor:
                     "roll_no": str(row.get("roll_no", "")).strip(),
                     "name": str(row.get("name", "Student")).strip(),
                     "branch": str(row.get("branch", "CSE")).strip(),
-                    "semester": int(row.get("semester", 7)),
+                    "semester": int(float(row.get("semester", 7))),
                     **features,
                     "predicted_score": pred["predicted_score"],
                     "predicted_grade": pred["predicted_grade"],

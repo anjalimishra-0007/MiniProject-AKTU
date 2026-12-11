@@ -10,8 +10,8 @@
     "precision_pct": 93.76,
     "recall_pct": 93.33,
     "f1_pct": 93.31,
-    "train_time_ms": 282.59,
-    "infer_ms_per_student": 0.0124
+    "train_time_ms": 235.95,
+    "infer_ms_per_student": 0.0078
   },
   "best_regressor": {
     "model": "Gradient Boosting Regressor",
@@ -27,8 +27,8 @@
       "precision_pct": 91.24,
       "recall_pct": 90.83,
       "f1_pct": 90.84,
-      "train_time_ms": 5.52,
-      "infer_ms_per_student": 0.0042
+      "train_time_ms": 5.87,
+      "infer_ms_per_student": 0.0017
     },
     {
       "model": "Decision Tree",
@@ -37,8 +37,8 @@
       "precision_pct": 81.16,
       "recall_pct": 80.0,
       "f1_pct": 79.89,
-      "train_time_ms": 2.07,
-      "infer_ms_per_student": 0.0028
+      "train_time_ms": 1.8,
+      "infer_ms_per_student": 0.0006
     },
     {
       "model": "Support Vector Machine",
@@ -47,8 +47,8 @@
       "precision_pct": 92.41,
       "recall_pct": 91.67,
       "f1_pct": 91.62,
-      "train_time_ms": 17.11,
-      "infer_ms_per_student": 0.025
+      "train_time_ms": 14.16,
+      "infer_ms_per_student": 0.0198
     },
     {
       "model": "Random Forest",
@@ -57,8 +57,8 @@
       "precision_pct": 90.42,
       "recall_pct": 90.0,
       "f1_pct": 89.98,
-      "train_time_ms": 147.05,
-      "infer_ms_per_student": 0.0566
+      "train_time_ms": 121.7,
+      "infer_ms_per_student": 0.0433
     },
     {
       "model": "Gradient Boosting",
@@ -67,8 +67,8 @@
       "precision_pct": 93.76,
       "recall_pct": 93.33,
       "f1_pct": 93.31,
-      "train_time_ms": 282.59,
-      "infer_ms_per_student": 0.0124
+      "train_time_ms": 235.95,
+      "infer_ms_per_student": 0.0078
     }
   ],
   "regressor_comparison": [
@@ -189,7 +189,7 @@
       "accuracy_pct": 85.8
     }
   ],
-  "batch_60_latency_ms": 1.44,
+  "batch_60_latency_ms": 0.77,
   "risk_distribution": {
     "Average": 296,
     "At-Risk": 177,

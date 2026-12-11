@@ -4,12 +4,12 @@ Serves the interactive dashboard UI and REST API endpoints for single/batch
 prediction, SQLite record management, analytics, and Excel/CSV report export.
 """
 
+import csv
 import io
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
-import pandas as pd
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -32,12 +32,20 @@ TEMPLATES_DIR = BASE_DIR / "templates"
 STATIC_DIR = BASE_DIR / "static"
 
 predictor = StudentPerformancePredictor()
+_db_ready = False
+
+
+def ensure_db_ready() -> None:
+    global _db_ready
+    if not _db_ready:
+        init_db()
+        seed_initial_records(predictor)
+        _db_ready = True
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    init_db()
-    seed_initial_records(predictor)
+    ensure_db_ready()
     yield
 
 
@@ -70,6 +78,7 @@ class PredictRequest(BaseModel):
 
 @app.get("/", response_class=HTMLResponse)
 def serve_home():
+    ensure_db_ready()
     index_path = TEMPLATES_DIR / "index.html"
     if not index_path.exists():
         raise HTTPException(status_code=404, detail="Frontend template not found.")
@@ -78,11 +87,13 @@ def serve_home():
 
 @app.get("/api/health")
 def health_check():
+    ensure_db_ready()
     return {"status": "ok", "model": predictor.artifacts["classifier_name"]}
 
 
 @app.post("/api/predict")
 def predict_student(req: PredictRequest):
+    ensure_db_ready()
     payload = req.model_dump()
     result = predictor.predict_one(payload)
     record_id = None
@@ -105,37 +116,42 @@ async def predict_batch_csv(
     file: UploadFile = File(...),
     save_records: bool = Query(default=True),
 ):
+    ensure_db_ready()
     if not file.filename or not file.filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="Please upload a valid .csv file.")
 
     content = await file.read()
     try:
-        df = pd.read_csv(io.BytesIO(content))
+        text = content.decode("utf-8-sig")
+        reader = csv.DictReader(io.StringIO(text))
+        fieldnames = reader.fieldnames or []
+        rows = list(reader)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Failed to parse CSV: {exc}") from exc
 
     required = set(predictor.feature_cols)
-    missing = sorted(required - set(df.columns))
+    missing = sorted(required - set(fieldnames))
     if missing:
         raise HTTPException(
             status_code=400,
             detail=f"CSV is missing required feature columns: {', '.join(missing)}",
         )
 
-    if df.empty:
+    if not rows:
         raise HTTPException(status_code=400, detail="Uploaded CSV contains no student rows.")
 
-    if "roll_no" not in df.columns:
-        df["roll_no"] = [f"BATCH-{i+1:03d}" for i in range(len(df))]
-    if "name" not in df.columns:
-        df["name"] = [f"Student {i+1}" for i in range(len(df))]
-    if "branch" not in df.columns:
-        df["branch"] = "CSE"
-    if "semester" not in df.columns:
-        df["semester"] = 7
+    for idx, r in enumerate(rows):
+        if not r.get("roll_no"):
+            r["roll_no"] = f"BATCH-{idx+1:03d}"
+        if not r.get("name"):
+            r["name"] = f"Student {idx+1}"
+        if not r.get("branch"):
+            r["branch"] = "CSE"
+        if not r.get("semester"):
+            r["semester"] = 7
 
     try:
-        predictions = predictor.predict_batch(df)
+        predictions = predictor.predict_batch(rows)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Invalid numeric values in CSV: {exc}") from exc
 
@@ -162,6 +178,7 @@ def get_records(
     branch: Optional[str] = None,
     risk_level: Optional[str] = None,
 ):
+    ensure_db_ready()
     records = list_predictions(search=search, branch=branch, risk_level=risk_level)
     summary = get_dashboard_summary()
     return {"summary": summary, "records": records}
@@ -169,6 +186,7 @@ def get_records(
 
 @app.delete("/api/records/{record_id}")
 def remove_record(record_id: int):
+    ensure_db_ready()
     deleted = delete_prediction(record_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Prediction record not found.")
@@ -185,6 +203,7 @@ def export_excel(
     branch: Optional[str] = None,
     risk_level: Optional[str] = None,
 ):
+    ensure_db_ready()
     records = list_predictions(branch=branch, risk_level=risk_level)
     xlsx_bytes = build_excel_report(records)
     return StreamingResponse(
@@ -199,11 +218,17 @@ def export_csv(
     branch: Optional[str] = None,
     risk_level: Optional[str] = None,
 ):
+    ensure_db_ready()
     records = list_predictions(branch=branch, risk_level=risk_level)
-    df = pd.DataFrame(records)
-    csv_text = df.to_csv(index=False)
+    output = io.StringIO()
+    if records:
+        writer = csv.DictWriter(output, fieldnames=list(records[0].keys()))
+        writer.writeheader()
+        writer.writerows(records)
+    else:
+        output.write("roll_no,name,branch,semester,predicted_score,predicted_grade,risk_level\n")
     return StreamingResponse(
-        io.BytesIO(csv_text.encode("utf-8")),
+        io.BytesIO(output.getvalue().encode("utf-8")),
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=student_performance_report.csv"},
     )
