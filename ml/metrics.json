@@ -1,0 +1,198 @@
+{
+  "dataset_size": 600,
+  "train_size": 480,
+  "test_size": 120,
+  "feature_count": 8,
+  "best_classifier": {
+    "model": "Gradient Boosting",
+    "accuracy_pct": 93.33,
+    "cv_accuracy_pct": 92.0,
+    "precision_pct": 93.76,
+    "recall_pct": 93.33,
+    "f1_pct": 93.31,
+    "train_time_ms": 282.59,
+    "infer_ms_per_student": 0.0124
+  },
+  "best_regressor": {
+    "model": "Gradient Boosting Regressor",
+    "mae": 1.98,
+    "rmse": 2.55,
+    "r2": 0.9805
+  },
+  "classifier_comparison": [
+    {
+      "model": "Logistic Regression",
+      "accuracy_pct": 90.83,
+      "cv_accuracy_pct": 92.83,
+      "precision_pct": 91.24,
+      "recall_pct": 90.83,
+      "f1_pct": 90.84,
+      "train_time_ms": 5.52,
+      "infer_ms_per_student": 0.0042
+    },
+    {
+      "model": "Decision Tree",
+      "accuracy_pct": 80.0,
+      "cv_accuracy_pct": 85.83,
+      "precision_pct": 81.16,
+      "recall_pct": 80.0,
+      "f1_pct": 79.89,
+      "train_time_ms": 2.07,
+      "infer_ms_per_student": 0.0028
+    },
+    {
+      "model": "Support Vector Machine",
+      "accuracy_pct": 91.67,
+      "cv_accuracy_pct": 91.5,
+      "precision_pct": 92.41,
+      "recall_pct": 91.67,
+      "f1_pct": 91.62,
+      "train_time_ms": 17.11,
+      "infer_ms_per_student": 0.025
+    },
+    {
+      "model": "Random Forest",
+      "accuracy_pct": 90.0,
+      "cv_accuracy_pct": 91.5,
+      "precision_pct": 90.42,
+      "recall_pct": 90.0,
+      "f1_pct": 89.98,
+      "train_time_ms": 147.05,
+      "infer_ms_per_student": 0.0566
+    },
+    {
+      "model": "Gradient Boosting",
+      "accuracy_pct": 93.33,
+      "cv_accuracy_pct": 92.0,
+      "precision_pct": 93.76,
+      "recall_pct": 93.33,
+      "f1_pct": 93.31,
+      "train_time_ms": 282.59,
+      "infer_ms_per_student": 0.0124
+    }
+  ],
+  "regressor_comparison": [
+    {
+      "model": "Ridge Regression",
+      "mae": 1.92,
+      "rmse": 2.61,
+      "r2": 0.9797
+    },
+    {
+      "model": "Random Forest Regressor",
+      "mae": 2.23,
+      "rmse": 2.91,
+      "r2": 0.9747
+    },
+    {
+      "model": "Gradient Boosting Regressor",
+      "mae": 1.98,
+      "rmse": 2.55,
+      "r2": 0.9805
+    }
+  ],
+  "feature_importance": [
+    {
+      "feature": "previous_cgpa",
+      "label": "Previous CGPA",
+      "importance_pct": 50.93
+    },
+    {
+      "feature": "internal_marks",
+      "label": "Internal Marks (/30)",
+      "importance_pct": 22.16
+    },
+    {
+      "feature": "attendance_pct",
+      "label": "Attendance (%)",
+      "importance_pct": 16.58
+    },
+    {
+      "feature": "backlogs",
+      "label": "Active Backlogs",
+      "importance_pct": 6.24
+    },
+    {
+      "feature": "study_hours",
+      "label": "Weekly Study Hours",
+      "importance_pct": 1.74
+    },
+    {
+      "feature": "assignment_score",
+      "label": "Assignment Score (/20)",
+      "importance_pct": 1.46
+    },
+    {
+      "feature": "lab_score",
+      "label": "Lab Performance (/20)",
+      "importance_pct": 0.78
+    },
+    {
+      "feature": "extracurricular",
+      "label": "Extracurricular Activity",
+      "importance_pct": 0.09
+    }
+  ],
+  "confusion_matrix": {
+    "labels": [
+      "At-Risk",
+      "Average",
+      "High Performer"
+    ],
+    "matrix": [
+      [
+        35,
+        1,
+        0
+      ],
+      [
+        4,
+        52,
+        3
+      ],
+      [
+        0,
+        0,
+        25
+      ]
+    ]
+  },
+  "condition_results": [
+    {
+      "condition": "Complete Academic Profile",
+      "samples": 120,
+      "correct": 112,
+      "accuracy_pct": 93.3
+    },
+    {
+      "condition": "High Attendance (>= 75%)",
+      "samples": 67,
+      "correct": 62,
+      "accuracy_pct": 92.5
+    },
+    {
+      "condition": "At-Risk / Low Attendance (< 75%)",
+      "samples": 53,
+      "correct": 50,
+      "accuracy_pct": 94.3
+    },
+    {
+      "condition": "Students with Active Backlogs (> 0)",
+      "samples": 57,
+      "correct": 52,
+      "accuracy_pct": 91.2
+    },
+    {
+      "condition": "Mid-Sem / Imputed Prior CGPA",
+      "samples": 120,
+      "correct": 103,
+      "accuracy_pct": 85.8
+    }
+  ],
+  "batch_60_latency_ms": 1.44,
+  "risk_distribution": {
+    "Average": 296,
+    "At-Risk": 177,
+    "High Performer": 127
+  }
+}

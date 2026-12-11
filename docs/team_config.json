@@ -1,0 +1,37 @@
+{
+  "project_title": "STUDENT PERFORMANCE PREDICTION SYSTEM",
+  "project_title_case": "Student Performance Prediction System",
+  "branch": "[CSE / AIML / IT]",
+  "session": "2026–27",
+  "guide_name": "Mr. Vikas Patel",
+  "guide_designation": "Senior Associate and Head Instructor",
+  "certificate_supervisor": "Mr. Vikas Patel",
+  "certificate_hod": "",
+  "hod_name": "Dr. Tripti Chaudhary",
+  "director_name": "Dr. Pankaj Mishra",
+  "chairman_name": "Shri Anand Prakash",
+  "date": "12/12/26",
+  "place": "Ghaziabad",
+  "students": [
+    {
+      "name": "Anjali Mishra",
+      "roll_no": "2502201530013",
+      "contribution": "ML dataset design, model training and evaluation"
+    },
+    {
+      "name": "Utkarsh Patwa",
+      "roll_no": "2502201530089",
+      "contribution": "SQLite database design, FastAPI backend and Excel export"
+    },
+    {
+      "name": "Tanu Saini",
+      "roll_no": "2502201530084",
+      "contribution": "Web dashboard UI, charts and batch CSV workflow"
+    },
+    {
+      "name": "Pranjal Srivastav",
+      "roll_no": "2502201530060",
+      "contribution": "System testing, project documentation and PPT"
+    }
+  ]
+}

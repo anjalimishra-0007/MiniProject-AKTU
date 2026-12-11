@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Performance Prediction System</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">SP</div>
+        <div>
+          <h1>Student Performance Prediction System</h1>
+          <p class="subtitle">Academic Analytics, Risk Early-Warning &amp; Grade Forecasting</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span class="pill pill-info" id="active-model-pill">Model: Loading...</span>
+        <span class="pill pill-neutral">SQLite 3 + Scikit-Learn</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-strip" aria-label="Summary Metrics">
+      <div class="kpi-card">
+        <span class="kpi-label">Students Assessed</span>
+        <strong class="kpi-value" id="kpi-students">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Avg. Predicted Score</span>
+        <strong class="kpi-value" id="kpi-avg-score">0%</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">High Performers</span>
+        <strong class="kpi-value text-success" id="kpi-high">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">At-Risk Alerts</span>
+        <strong class="kpi-value text-danger" id="kpi-risk">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Model Test Accuracy</span>
+        <strong class="kpi-value text-primary" id="kpi-accuracy">--%</strong>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="Dashboard Navigation">
+      <button class="tab-btn active" data-tab="predict" role="tab" aria-selected="true">Predict Performance</button>
+      <button class="tab-btn" data-tab="records" role="tab" aria-selected="false">Student Records</button>
+      <button class="tab-btn" data-tab="batch" role="tab" aria-selected="false">Batch CSV &amp; Reports</button>
+      <button class="tab-btn" data-tab="analytics" role="tab" aria-selected="false">Model Analytics</button>
+    </nav>
+
+    <!-- TAB 1: PREDICT PERFORMANCE -->
+    <section id="tab-predict" class="tab-panel active">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Student Academic Profile</h2>
+              <p class="muted">Enter student metrics to forecast final percentage, grade, and academic risk.</p>
+            </div>
+            <div class="preset-group">
+              <button type="button" class="btn btn-xs btn-outline" data-preset="high">Topper Sample</button>
+              <button type="button" class="btn btn-xs btn-outline" data-preset="avg">Average Sample</button>
+              <button type="button" class="btn btn-xs btn-outline" data-preset="risk">At-Risk Sample</button>
+            </div>
+          </div>
+
+          <form id="predict-form" class="form-grid">
+            <div class="field">
+              <label for="roll_no">University Roll No.</label>
+              <input id="roll_no" name="roll_no" type="text" required placeholder="e.g. 2300681530010" value="2300681530021" />
+            </div>
+            <div class="field">
+              <label for="name">Student Name</label>
+              <input id="name" name="name" type="text" required placeholder="Full Name" value="Anjali Mishra" />
+            </div>
+            <div class="field">
+              <label for="branch">Branch</label>
+              <select id="branch" name="branch">
+                <option value="CSE">CSE</option>
+                <option value="CSE (AIML)" selected>CSE (AIML)</option>
+                <option value="IT">IT</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="semester">Semester</label>
+              <select id="semester" name="semester">
+                <option value="3">Semester 3</option>
+                <option value="4">Semester 4</option>
+                <option value="5">Semester 5</option>
+                <option value="6">Semester 6</option>
+                <option value="7" selected>Semester 7</option>
+                <option value="8">Semester 8</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="attendance_pct">Attendance (%) <span class="range-val" id="val-att">84%</span></label>
+              <input id="attendance_pct" name="attendance_pct" type="number" min="0" max="100" step="0.5" value="84" required />
+            </div>
+            <div class="field">
+              <label for="study_hours">Weekly Study Hours <span class="range-val" id="val-hrs">18 hrs</span></label>
+              <input id="study_hours" name="study_hours" type="number" min="0" max="80" step="0.5" value="18" required />
+            </div>
+            <div class="field">
+              <label for="previous_cgpa">Previous CGPA (0 - 10)</label>
+              <input id="previous_cgpa" name="previous_cgpa" type="number" min="0" max="10" step="0.05" value="8.15" required />
+            </div>
+            <div class="field">
+              <label for="internal_marks">Internal Marks (0 - 30)</label>
+              <input id="internal_marks" name="internal_marks" type="number" min="0" max="30" step="0.5" value="24" required />
+            </div>
+            <div class="field">
+              <label for="assignment_score">Assignment Score (0 - 20)</label>
+              <input id="assignment_score" name="assignment_score" type="number" min="0" max="20" step="0.5" value="17" required />
+            </div>
+            <div class="field">
+              <label for="lab_score">Lab Performance (0 - 20)</label>
+              <input id="lab_score" name="lab_score" type="number" min="0" max="20" step="0.5" value="18" required />
+            </div>
+            <div class="field">
+              <label for="backlogs">Active Backlogs</label>
+              <input id="backlogs" name="backlogs" type="number" min="0" max="15" step="1" value="0" required />
+            </div>
+            <div class="field">
+              <label for="extracurricular">Technical / Extracurricular</label>
+              <select id="extracurricular" name="extracurricular">
+                <option value="1" selected>Yes (Active)</option>
+                <option value="0">No</option>
+              </select>
+            </div>
+
+            <div class="field field-full checkbox-row">
+              <label class="checkbox-label">
+                <input type="checkbox" id="save_record" name="save_record" checked />
+                Save prediction result to SQLite database
+              </label>
+              <button type="submit" class="btn btn-primary" id="predict-submit-btn">Run Prediction</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card result-card">
+          <div class="card-header">
+            <div>
+              <h2>Prediction Result</h2>
+              <p class="muted" id="result-student-meta">Submit the form to view real-time ML evaluation.</p>
+            </div>
+            <span class="risk-badge risk-neutral" id="result-risk-badge">Ready</span>
+          </div>
+
+          <div class="result-hero">
+            <div class="gauge-wrap">
+              <svg viewBox="0 0 140 140" class="gauge-svg">
+                <circle cx="70" cy="70" r="56" class="gauge-bg"></circle>
+                <circle cx="70" cy="70" r="56" class="gauge-fill" id="gauge-arc"></circle>
+              </svg>
+              <div class="gauge-center">
+                <strong id="result-score">--%</strong>
+                <span>Predicted</span>
+              </div>
+            </div>
+
+            <div class="result-stats">
+              <div class="stat-box">
+                <span>Expected Grade</span>
+                <strong id="result-grade">--</strong>
+              </div>
+              <div class="stat-box">
+                <span>Model Confidence</span>
+                <strong id="result-confidence">--%</strong>
+              </div>
+              <div class="prob-bars" id="prob-bars"></div>
+            </div>
+          </div>
+
+          <div class="sub-section">
+            <h3>Key Influencing Factors (vs. Class Mean)</h3>
+            <div id="factor-chart" class="factor-list"></div>
+          </div>
+
+          <div class="sub-section">
+            <h3>Personalized Academic Recommendations</h3>
+            <ul id="recommendation-list" class="rec-list">
+              <li class="muted">Recommendations will appear after running a prediction.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: STUDENT RECORDS -->
+    <section id="tab-records" class="tab-panel">
+      <div class="card">
+        <div class="card-header toolbar">
+          <div>
+            <h2>Stored Student Prediction Records</h2>
+            <p class="muted">Persistent SQLite 3 history with filtering and Excel/CSV export.</p>
+          </div>
+          <div class="toolbar-actions">
+            <input type="text" id="filter-search" class="input-sm" placeholder="Search name or roll no..." />
+            <select id="filter-branch" class="input-sm">
+              <option value="All">All Branches</option>
+              <option value="CSE">CSE</option>
+              <option value="CSE (AIML)">CSE (AIML)</option>
+              <option value="IT">IT</option>
+            </select>
+            <select id="filter-risk" class="input-sm">
+              <option value="All">All Risk Levels</option>
+              <option value="High Performer">High Performer</option>
+              <option value="Average">Average</option>
+              <option value="At-Risk">At-Risk</option>
+            </select>
+            <a href="/api/export/excel" id="export-excel-link" class="btn btn-sm btn-primary">Export Excel (.xlsx)</a>
+            <a href="/api/export/csv" id="export-csv-link" class="btn btn-sm btn-outline">Export CSV</a>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Roll No.</th>
+                <th>Name</th>
+                <th>Branch</th>
+                <th>Att. %</th>
+                <th>Prev CGPA</th>
+                <th>Internal</th>
+                <th>Backlogs</th>
+                <th>Pred. Score</th>
+                <th>Grade</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="records-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: BATCH CSV & REPORTS -->
+    <section id="tab-batch" class="tab-panel">
+      <div class="grid-2-narrow">
+        <div class="card">
+          <h2>Batch Class CSV Prediction</h2>
+          <p class="muted">
+            Upload a CSV containing student academic records to predict scores and identify At-Risk students for an entire class in milliseconds.
+          </p>
+          <div class="upload-box">
+            <p class="upload-title">Required CSV columns:</p>
+            <code class="code-block">roll_no, name, branch, semester, attendance_pct, study_hours, previous_cgpa, internal_marks, assignment_score, lab_score, backlogs, extracurricular</code>
+            <form id="batch-form" class="batch-form">
+              <input type="file" id="csv-file" accept=".csv" required />
+              <label class="checkbox-label">
+                <input type="checkbox" id="batch-save" checked />
+                Store batch results in SQLite database
+              </label>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary">Predict Batch CSV</button>
+                <a href="/api/sample-csv" class="btn btn-outline">Download Sample CSV</a>
+              </div>
+            </form>
+          </div>
+          <div id="batch-summary" class="batch-summary hidden"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Batch Prediction Preview</h2>
+              <p class="muted">Instant class-wide evaluation results.</p>
+            </div>
+            <a href="/api/export/excel" class="btn btn-sm btn-primary">Download Excel Report</a>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Roll No.</th>
+                  <th>Name</th>
+                  <th>Att. %</th>
+                  <th>CGPA</th>
+                  <th>Pred. Score</th>
+                  <th>Grade</th>
+                  <th>Risk Status</th>
+                </tr>
+              </thead>
+              <tbody id="batch-tbody">
+                <tr>
+                  <td colspan="7" class="muted center-cell">Upload a CSV file (or test with the Sample CSV) to preview batch predictions.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MODEL ANALYTICS -->
+    <section id="tab-analytics" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Classifier Benchmark Comparison (80/20 Split + 5-Fold CV)</h2>
+          <p class="muted" id="dataset-meta">Evaluated on 600 student academic records.</p>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Algorithm</th>
+                  <th>Test Acc.</th>
+                  <th>5-Fold CV</th>
+                  <th>Precision</th>
+                  <th>F1-Score</th>
+                  <th>Latency/Student</th>
+                </tr>
+              </thead>
+              <tbody id="clf-tbody"></tbody>
+            </table>
+          </div>
+
+          <h3 class="mt-20">Regression Benchmark (Final Percentage Prediction)</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Regressor</th>
+                  <th>MAE (%)</th>
+                  <th>RMSE (%)</th>
+                  <th>R² Score</th>
+                </tr>
+              </thead>
+              <tbody id="reg-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Feature Importance &amp; Condition Accuracy</h2>
+          <p class="muted">Relative predictive contribution of each academic indicator.</p>
+          <div id="importance-bars" class="bar-list"></div>
+
+          <h3 class="mt-20">Evaluation Across Student Conditions</h3>
+          <div id="condition-bars" class="bar-list"></div>
+
+          <h3 class="mt-20">Confusion Matrix (Best Classifier)</h3>
+          <div id="confusion-matrix-wrap"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
