@@ -1,5 +1,7 @@
 # Student Performance Prediction System
 
+**Live Demo:** [https://mini-project-aktu.vercel.app/](https://mini-project-aktu.vercel.app/)
+
 A full-stack Machine Learning web application for forecasting student end-semester percentages, expected letter grades, and academic risk status (`High Performer`, `Average`, `At-Risk`), built for B.Tech Mini Project assessment (HIET Ghaziabad / AKTU).
 
 ## Features
